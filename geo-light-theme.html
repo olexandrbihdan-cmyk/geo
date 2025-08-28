@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Map + Webhook (compact v4)</title>
+<style>
+  :root{
+    --bg:#f5f6fa;
+    --panel:#ffffff;
+    --bar:#4a6fa5;
+    --barline:#3d5a91;
+    --border:#cbd5e0;
+    --text:#2d3748;
+    --muted:#4a5568;
+    --ok:#10b981;
+    --err:#ef4444;
+    --accent:#3182ce;
+    --accent-hover:#2c5aa0;
+    --btnline:#cbd5e0;
+    --input-bg:#ffffff;
+    --input-border:#cbd5e0;
+    --input-focus:#3182ce;
+    --shadow: 0 1px 2px rgba(0,0,0,0.05);
+    --shadow-button: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.42 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial}
+  .wrap{max-width:1180px;margin:10px auto;padding:6px}
+  .panel{
+    border:1px solid var(--border);
+    border-radius:4px;
+    overflow:hidden;
+    background:var(--panel);
+    margin-bottom:8px;
+    box-shadow:var(--shadow);
+  }
+  .titlebar{
+    background:linear-gradient(180deg, var(--bar), var(--barline));
+    border-bottom:1px solid var(--barline);
+    padding:10px 14px;
+    font-weight:600;
+    color:#ffffff;
+    font-size:14px;
+  }
+  .titlebar small{color:#d4e2f1;font-weight:400;margin-left:8px}
+  .body{padding:14px}
+  label{
+    color:var(--text);
+    font-size:12px;
+    font-weight:600;
+    margin-bottom:4px;
+    display:block;
+  }
+  input,textarea,select{
+    width:100%;
+    background:var(--input-bg);
+    border:1px solid var(--input-border);
+    border-radius:3px;
+    color:var(--text);
+    padding:8px 10px;
+    outline:none;
+    transition:border-color 0.15s;
+    font-size:13px;
+  }
+  input:focus,textarea:focus,select:focus{
+    border-color:var(--input-focus);
+    box-shadow:0 0 0 2px rgba(49, 130, 206, 0.1);
+  }
+  select{
+    background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+    background-repeat:no-repeat;
+    background-position:right 8px center;
+    background-size:12px;
+    padding-right:32px;
+    appearance:none;
+  }
+  textarea{resize:vertical}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}
+  .col{flex:1;min-width:220px}
+  .tight .col{min-width:auto}
+  .mini{width:96px!important}
+  .btn{
+    padding:8px 16px;
+    border-radius:3px;
+    border:1px solid var(--accent);
+    background:linear-gradient(180deg, #4299e1, var(--accent));
+    color:#fff;
+    font-weight:600;
+    cursor:pointer;
+    transition:all 0.15s;
+    box-shadow:var(--shadow-button);
+    font-size:13px;
+  }
+  .btn:hover{
+    background:linear-gradient(180deg, var(--accent), var(--accent-hover));
+    transform:translateY(-1px);
+    box-shadow:0 3px 6px rgba(0,0,0,0.16), 0 3px 6px rgba(0,0,0,0.23);
+  }
+  .btn:active{
+    transform:translateY(0);
+    box-shadow:var(--shadow-button);
+  }
+  .ghost{
+    background:var(--panel);
+    border-color:var(--border);
+    color:var(--text);
+    box-shadow:var(--shadow);
+  }
+  .ghost:hover{
+    background:#f7fafc;
+    border-color:#a0aec0;
+  }
+  .btn.small{padding:6px 12px;font-size:12px}
+  .status{
+    border:1px solid var(--input-border);
+    border-radius:3px;
+    padding:10px;
+    background:var(--input-bg);
+    font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:12px;
+    white-space:pre-wrap;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .status.ok{
+    border-color:#10b981;
+    background:#f0fff4;
+    color:#065f46;
+  }
+  .status.err{
+    border-color:#ef4444;
+    background:#fef2f2;
+    color:#991b1b;
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    border-radius:3px;
+    overflow:hidden;
+    box-shadow:var(--shadow);
+    border:1px solid var(--border);
+  }
+  th,td{
+    border-top:1px solid var(--border);
+    padding:10px 12px;
+    text-align:left;
+    vertical-align:top;
+  }
+  thead th{
+    border-top:none;
+    background:#f7fafc;
+    color:var(--text);
+    font-size:12px;
+    font-weight:600;
+  }
+  tbody tr:hover{
+    background:#f7fafc;
+  }
+  .col-extra{color:var(--muted)}
+  .dup{
+    border-color:#f59e0b!important;
+    box-shadow:0 0 0 2px rgba(245,158,11,.22);
+  }
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- PANEL: INPUT + KEYS + EXTRA DATA -->
+  <div class="panel">
+    <div class="titlebar">Вхідні дані <small>Оферта в лапках + e-mail, ключі та параметри</small></div>
+    <div class="body">
+      <div class="row">
+        <div class="col">
+          <label>текст оферти</label>
+          <textarea id="inputBlob" rows="8" placeholder="&quot;IT 41051 Castelnuovo Rangone → FR 69002 Lyon
+load: 01.09 / delivey: 02.09
+no exchange, 20t   tautliner/frigo
+1130 EUR&quot;	sarah.orlach@stef.com"></textarea>
+        </div>
+        <div class="col" style="max-width:420px">
+          <label>додаткові дані</label>
+          <textarea id="extraData" rows="8">FTL, 22t,  chilled goods,  Ciągnik z naczepą frigo
+no exchange,</textarea>
+        </div>
+        <div class="col" style="max-width:320px">
+          <label>OpenAI API key</label>
+          <input id="openaiKey" type="password" placeholder="sk-... / sk-proj-...">
+          <div style="height:8px"></div>
+          <label>OpenAI model</label>
+          <input id="openaiModel" value="gpt-4o-mini">
+          <div style="height:8px"></div>
+          <label>Geoapify API key</label>
+          <input id="geoKey" type="password" placeholder="geoapify key">
+        </div>
+      </div>
+
+      <div class="row tight" style="margin-top:10px">
+        <div class="col" style="flex:0 0 auto">
+          <label>Крок (км)</label>
+          <input id="stepKm" class="mini" type="number" value="15" min="1" step="1">
+        </div>
+        <div class="col" style="flex:0 0 auto">
+          <label>Макс. кроків</label>
+          <input id="maxSteps" class="mini" type="number" value="8" min="1" step="1">
+        </div>
+        <div class="col" style="flex:0 0 auto;min-width:140px">
+          <label>Loading: перших цифр різн.</label>
+          <select id="loadDigits" class="mini"><option>1</option><option selected>2</option><option>3</option></select>
+        </div>
+        <div class="col" style="flex:0 0 auto;min-width:140px">
+          <label>Delivery: перших цифр різн.</label>
+          <select id="delDigits" class="mini"><option>1</option><option selected>2</option><option>3</option></select>
+        </div>
+
+        <div class="col" style="margin-left:auto;flex:0 0 auto;display:flex;gap:8px;align-items:flex-end">
+          <button id="saveCfg" class="btn ghost small">Зберегти</button>
+          <button id="runFromText" class="btn small">Запустити з тексту</button>
+        </div>
+      </div>
+
+      <div id="mstatus" class="status" style="margin-top:10px">Готово.</div>
+    </div>
+  </div>
+
+  <!-- PANEL: RECOGNIZED ADDRESSES -->
+  <div class="panel">
+    <div class="titlebar">Розпізнані адреси</div>
+    <div class="body">
+      <div class="row">
+        <div class="col"><label>1st_loading</label><input id="addrLoad" placeholder="адреса для геокодування"></div>
+        <div class="col"><label>last_unloading</label><input id="addrDel" placeholder="адреса для геокодування"></div>
+        <div style="display:flex;align-items:flex-end">
+          <button id="rerunFromAddresses" class="btn small">Перезапустити з цих адрес</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL: RESULTS -->
+  <div class="panel">
+    <div class="titlebar">Результати</div>
+    <div class="body">
+      <div class="row" style="align-items:flex-end">
+        <div class="col">
+          <label>A10 (E—H з переносами) — редагований список</label>
+          <textarea id="A10" class="status" rows="6" style="white-space:pre-wrap"></textarea>
+        </div>
+        <div class="col" style="max-width:380px">
+          <label>B10 (I) — редагуй кінцеву точку</label>
+          <input id="B10" placeholder="напр.: FR 43620 - Saint-Romain-Lachalm">
+          <div style="height:10px"></div>
+          <div class="toolbar">
+            <button id="openMapBtn" class="btn ghost small" disabled>Google Maps</button>
+            <button id="copyPairsBtn" class="btn ghost small" title="TSV (для Sheets/Excel)">Копіювати TSV</button>
+            <button id="copyMdBtn" class="btn ghost small" title="Markdown table">Копіювати Markdown</button>
+            <button id="copyCsvBtn" class="btn ghost small" title="CSV (комами)">Копіювати CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+      <label>Фінальна таблиця (аналог A5:B8)</label>
+      <table>
+        <thead><tr><th>A (E—H)</th><th>B (I)</th><th>C (додаткові дані)</th></tr></thead>
+        <tbody id="pairsBody"><tr><td>—</td><td>—</td><td class="col-extra">—</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PANEL: WEBHOOK -->
+  <div class="panel">
+    <div class="titlebar">Вебхук: відправка JSON</div>
+    <div class="body">
+      <div class="row">
+        <div class="col"><label>Адреса вебхука</label><input id="webhookUrl" type="url" placeholder="https://example.com/webhook"></div>
+        <button id="sendBtn" class="btn">зупуск</button>
+      </div>
+      <table style="margin-top:12px" id="kvTable">
+        <thead><tr><th>Параметр (ключ)</th><th>Значення</th><th style="width:90px">Дія</th></tr></thead>
+        <tbody id="kvBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:12px;align-items:center">
+        <button id="addRowBtn" class="btn ghost small">+ Додати рядок</button>
+        <span style="color:var(--muted);font-size:12px">Порожні ключі ігноруються. Дублі підсвічуються.</span>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="col">
+          <label>Попередній перегляд JSON</label>
+          <pre id="preview" class="status">{}</pre>
+        </div>
+        <div class="col">
+          <label>Статус</label>
+          <div id="status" class="status">Готово до відправки.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ===== UTILS ===== */
+const $=id=>document.getElementById(id);
+function setBox(el,msg,kind){ el.textContent=msg; el.classList.remove('ok','err'); if(kind) el.classList.add(kind); }
+function encSeg(t){ return String(t||'').replace(/\+/g,'/').replace(/\s+/g,'+'); }
+function kmToDegLat(km){ return km/110.574; }
+function kmToDegLon(km,lat){ const r=lat*Math.PI/180; return km/(111.320*Math.cos(r||1e-9)); }
+function offsetKm(lat,lon,dir,km){ let dLat=0,dLon=0; if(dir==='N') dLat= kmToDegLat(km); if(dir==='S') dLat=-kmToDegLat(km);
+  if(dir==='E') dLon= kmToDegLon(km,lat); if(dir==='W') dLon=-kmToDegLon(km,lat); return {lat:lat+dLat, lon:lon+dLon}; }
+const DIRS=['E','W','N','S'], RING_DIRS=['N','E','S','W'];
+function prefixN(pc,n){ const s=String(pc||''); return s.substring(0,Math.max(0,n||1)); }
+function extractEmail(t){ const m=[...(t||'').match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)||[]]; return m.length?m[m.length-1]:""; }
+function extractQuotedFirstLine(t){ const q=/\"([^"]+)\"/s.exec(t||''); const inside=q?q[1]:t||''; const line=(inside.split(/\r?\n/).find(s=>s.trim())||'').trim(); return line; }
+
+/* ===== CFG ===== */
+function saveCfg(){
+  const cfg={ openaiKey:$('openaiKey').value, openaiModel:$('openaiModel').value, geoKey:$('geoKey').value,
+              stepKm:+$('stepKm').value||10, maxSteps:+$('maxSteps').value||60,
+              loadDigits:+$('loadDigits').value||1, delDigits:+$('delDigits').value||1,
+              extraData:$('extraData').value };
+  localStorage.setItem('compact_cfg', JSON.stringify(cfg));
+  setBox($('mstatus'),'Налаштування збережено ✅','ok');
+}
+function loadCfg(){
+  try{ const cfg=JSON.parse(localStorage.getItem('compact_cfg')||'{}');
+    for(const k in cfg){ const el=$(k); if(el) el.value=cfg[k]; }
+  }catch{}
+}
+$('saveCfg').onclick=saveCfg; loadCfg();
+
+/* ===== OPENAI ===== */
+async function openaiParseAddresses(line){
+  const key=$('openaiKey').value.trim(); const model=$('openaiModel').value.trim()||'gpt-4o-mini';
+  if(!key) throw new Error('Вкажи OpenAI API key.');
+  const prompt=[
+    'You get ONE line like "IT 41051 Castelnuovo Rangone → FR 69002 Lyon".',
+    'Extract clean, mappable addresses for the first loading and last unloading.',
+    'Return ONLY JSON with keys "1st_loading" and "last_unloading".'
+  ].join('\n')+'\nline: """'+line+'"""';
+  const payload={ model, temperature:0, response_format:{type:'json_object'},
+    messages:[{role:'system',content:'Return valid JSON only.'},{role:'user',content:prompt}] };
+  const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+key}, body:JSON.stringify(payload)});
+  if(!res.ok) throw new Error('OpenAI '+res.status);
+  const data=await res.json(); const content=data?.choices?.[0]?.message?.content||'{}';
+  return JSON.parse(content);
+}
+
+/* ===== GEOAPIFY ===== */
+async function geocodeForward(text, key){
+  const u='https://api.geoapify.com/v1/geocode/search?text='+encodeURIComponent(text)+'&apiKey='+encodeURIComponent(key);
+  const r=await fetch(u); if(!r.ok) throw new Error('Geoapify search '+r.status); const d=await r.json();
+  const f=d.features?.[0]; if(!f) throw new Error('No forward geocode'); const p=f.properties;
+  return { address:p.formatted||text, lat:p.lat, lon:p.lon, postalCode:p.postcode||'', city:p.city||p.town||p.village||p.county||'', country_code:(p.country_code||'').toUpperCase() };
+}
+async function reverseGeo(lat,lon,key){
+  const u='https://api.geoapify.com/v1/geocode/reverse?lat='+lat+'&lon='+lon+'&apiKey='+encodeURIComponent(key);
+  const r=await fetch(u); if(!r.ok) throw new Error('Geoapify reverse '+r.status); const d=await r.json();
+  const f=d.features?.[0]; if(!f) throw new Error('No reverse'); const p=f.properties||{};
+  return { country_code:(p.country_code||'').toUpperCase(), postcode:p.postcode||'', city:p.city||p.town||p.village||p.county||'' };
+}
+async function findBoundaryStraight(lat,lon,dir,stepKm,maxSteps,diffDigits,key){
+  const base=await reverseGeo(lat,lon,key); const basePref=prefixN(base.postcode,diffDigits);
+  for(let i=1;i<=maxSteps;i++){
+    const dist=i*stepKm; const pt=offsetKm(lat,lon,dir,dist);
+    try{ const hit=await reverseGeo(pt.lat,pt.lon,key);
+      if(hit.postcode && prefixN(hit.postcode,diffDigits)!==basePref){ return `${hit.country_code} ${hit.postcode} - ${hit.city||''}`; }
+    }catch{}
+  } return '';
+}
+async function findFour(lat,lon,stepKm,maxSteps,diff,key){
+  const out={E:'',W:'',N:'',S:''};
+  for(const d of ['E','W','N','S']) out[d]=await findBoundaryStraight(lat,lon,d,stepKm,maxSteps,diff,key);
+  return out;
+}
+async function findRing(lat,lon,stepKm,maxRings,diff,key){
+  const base=await reverseGeo(lat,lon,key); const basePref=prefixN(base.postcode,diff);
+  for(let ring=1; ring<=maxRings; ring++){
+    const dist=ring*stepKm;
+    for(const dir of ['N','E','S','W']){
+      const pt=offsetKm(lat,lon,dir,dist);
+      try{ const hit=await reverseGeo(pt.lat,pt.lon,key);
+        if(hit.postcode && prefixN(hit.postcode,diff)!==basePref){
+          return { printable:`${hit.country_code} ${hit.postcode} - ${hit.city||''}` };
+        }
+      }catch{}
+    }
+  } return null;
+}
+
+/* ===== GOOGLE MAPS + FINAL ROWS ===== */
+let lastGmapUrl='';
+$('openMapBtn').onclick=()=>{ if(lastGmapUrl) window.open(lastGmapUrl,'_blank','noopener'); };
+
+function buildMapLink(A,B,waypoints,ringI){
+  const base='https://www.google.com/maps/dir/';
+  const mids=[...waypoints, ringI].filter(Boolean).map(s=>'/'+encSeg(s)).join('');
+  lastGmapUrl = base+encSeg(A)+mids+'/'+encSeg(B)+'/data=!3e0';
+  $('openMapBtn').disabled=!lastGmapUrl;
+}
+
+function updatePairsFromEditors(){
+  const lines = $('A10').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const I = $('B10').value.trim();
+  const extra = $('extraData').value || '';
+  const tb = $('pairsBody'); tb.innerHTML='';
+  if(!lines.length){ tb.innerHTML='<tr><td>—</td><td>—</td><td class="col-extra">—</td></tr>'; return; }
+  for(const L of lines){
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(L)}</td><td>${escapeHtml(I)}</td><td class="col-extra">${escapeHtml(extra)}</td>`;
+    tb.appendChild(tr);
+  }
+}
+function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+$('A10').addEventListener('input',updatePairsFromEditors);
+$('B10').addEventListener('input',updatePairsFromEditors);
+$('extraData').addEventListener('input',updatePairsFromEditors);
+
+$('copyPairsBtn').onclick=()=>copyTSV();
+$('copyMdBtn').onclick=()=>copyMarkdown();
+$('copyCsvBtn').onclick=()=>copyCSV();
+
+function getTableRows(){
+  const rows=[...document.querySelectorAll('#pairsBody tr')].map(r=>[...r.children].map(td=>td.textContent));
+  return rows;
+}
+function copyTSV(){
+  const rows=getTableRows();
+  const header=['A (E—H)','B (I)','C (додаткові дані)'];
+  const txt=[header.join('\t'), ...rows.map(r=>r.join('\t'))].join('\n');
+  navigator.clipboard.writeText(txt);
+}
+function csvQuote(s){ if(s==null) return ''; const t=String(s); return /[",\n]/.test(t) ? '"'+t.replace(/"/g,'""')+'"' : t; }
+function copyCSV(){
+  const rows=getTableRows();
+  const header=['A (E—H)','B (I)','C (додаткові дані)'];
+  const txt=[header.map(csvQuote).join(','), ...rows.map(r=>r.map(csvQuote).join(','))].join('\n');
+  navigator.clipboard.writeText(txt);
+}
+function copyMarkdown(){
+  const rows=getTableRows();
+  const header=['A (E—H)','B (I)','C (додаткові дані)'];
+  const sep   =['---','---','---'];
+  const esc = s=>String(s).replace(/\n/g,'<br>');
+  const lines=['| '+header.join(' | ')+' |','| '+sep.join(' | ')+' |', ...rows.map(r=>'| '+r.map(esc).join(' | ')+' |')];
+  navigator.clipboard.writeText(lines.join('\n'));
+}
+
+/* ===== ORCHESTRATION ===== */
+function ensureCustomerMailRow(mail){
+  const kvBody=$('kvBody'); if(!mail) return;
+  const rows=[...kvBody.querySelectorAll('tr')];
+  const has=rows.some(tr=>tr.children[0].querySelector('input').value.trim()==='customer_mail');
+  if(!has){ addRow('customer_mail',mail); } else {
+    rows.find(tr=>tr.children[0].querySelector('input').value.trim()==='customer_mail')
+        .children[1].querySelector('input').value=mail; updatePreview();
+  }
+}
+
+async function runFromText(){
+  try{
+    setBox($('mstatus'),'Обробка тексту…');
+    const blob=$('inputBlob').value||'';
+    const mail=extractEmail(blob); ensureCustomerMailRow(mail);
+    const firstLine=extractQuotedFirstLine(blob);
+    if(!firstLine) throw new Error('Не знайдено рядок в лапках.');
+    const parsed=await openaiParseAddresses(firstLine);
+    $('addrLoad').value=parsed['1st_loading']||'';
+    $('addrDel').value =parsed['last_unloading']||'';
+    setBox($('mstatus'),'Адреси розпізнано. Геокодування…');
+    await rerunFromAddresses();
+  }catch(e){ setBox($('mstatus'),'Помилка: '+(e?.message||e),'err'); }
+}
+
+async function rerunFromAddresses(){
+  try{
+    const geoKey=$('geoKey').value.trim(); if(!geoKey) throw new Error('Вкажи Geoapify API key.');
+    const stepKm=+$('stepKm').value||10, maxSteps=+$('maxSteps').value||60,
+          loadDigits=+$('loadDigits').value||1, delDigits=+$('delDigits').value||1;
+    const a1=$('addrLoad').value.trim(), b1=$('addrDel').value.trim();
+    if(!a1||!b1) throw new Error('Заповни обидві адреси.');
+
+    setBox($('mstatus'),'Геокодування…');
+    const L=await geocodeForward(a1,geoKey), D=await geocodeForward(b1,geoKey);
+
+    const four=await findFour(L.lat,L.lon,stepKm,maxSteps,loadDigits,geoKey);
+    const ring=await findRing(D.lat,D.lon,stepKm,maxSteps,delDigits,geoKey);
+    const I = ring?.printable || '';
+
+    $('B10').value = I;
+    $('A10').value = [four.E,four.W,four.N,four.S].filter(Boolean).join('\n');
+
+    buildMapLink(L.address,D.address,[four.E,four.W,four.N,four.S].filter(Boolean), I);
+    updatePairsFromEditors();
+    setBox($('mstatus'),'Готово ✅','ok');
+  }catch(e){ setBox($('mstatus'),'Помилка: '+(e?.message||e),'err'); }
+}
+
+/* ===== WEBHOOK TABLE ===== */
+const kvBody=$('kvBody'), preview=$('preview'), statusBox=$('status');
+function makeRow(key='',value=''){
+  const tr=document.createElement('tr');
+  const tdK=document.createElement('td'); const k=document.createElement('input'); k.placeholder='key'; k.value=key; tdK.appendChild(k);
+  const tdV=document.createElement('td'); const v=document.createElement('input'); v.placeholder='value'; v.value=value; tdV.appendChild(v);
+  const tdA=document.createElement('td'); const del=document.createElement('button'); del.className='btn ghost small'; del.textContent='Видалити';
+  del.onclick=()=>{ tr.remove(); updatePreview(); }; tdA.appendChild(del);
+  tr.append(tdK,tdV,tdA);
+  [k,v].forEach(x=>x.addEventListener('input',updatePreview));
+  return tr;
+}
+function addRow(k='',v=''){ kvBody.appendChild(makeRow(k,v)); updatePreview(); }
+function autoParse(s){ const t=String(s??'').trim();
+  if(t==='') return ''; if(t==='true') return true; if(t==='false') return false; if(t==='null') return null;
+  if(!isNaN(t) && /^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  if((t.startsWith('{')&&t.endsWith('}'))||(t.startsWith('[')&&t.endsWith(']'))){ try{return JSON.parse(t);}catch{} }
+  return s;
+}
+function rowsToObject(){
+  const obj={}, rows=[...kvBody.querySelectorAll('tr')], seen={};
+  rows.forEach(tr=>tr.children[0].querySelector('input').classList.remove('dup'));
+  rows.forEach((tr,i)=>{
+    const k=tr.children[0].querySelector('input').value.trim();
+    const v=tr.children[1].querySelector('input').value;
+    if(!k) return;
+    if(seen[k]!=null){ rows[seen[k]].children[0].querySelector('input').classList.add('dup'); tr.children[0].querySelector('input').classList.add('dup'); }
+    seen[k]=i; obj[k]=autoParse(v);
+  });
+  return obj;
+}
+function updatePreview(){ preview
